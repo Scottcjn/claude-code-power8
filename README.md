@@ -1,4 +1,4 @@
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) [![POWER8](https://img.shields.io/badge/IBM-POWER8-red)](https://github.com/Scottcjn/claude-code-power8) [![Claude](https://img.shields.io/badge/Claude-Code-purple)](https://claude.ai)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) [![POWER8](https://img.shields.io/badge/IBM-POWER8-red)](https://github.com/Scottcjn/claude-code-power8) [![POWER9](https://img.shields.io/badge/IBM-POWER9-orange)](https://github.com/Scottcjn/claude-code-power8) [![Claude](https://img.shields.io/badge/Claude-Code-purple)](https://claude.ai)
 
 [![License](https://img.shields.io/github/license/Scottcjn/claude-code-power8)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Scottcjn/claude-code-power8)](https://github.com/Scottcjn/claude-code-power8/stargazers)
@@ -7,11 +7,11 @@
 
 [![BCOS Certified](https://img.shields.io/badge/BCOS-Certified-brightgreen?style=flat&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAxTDMgNXY2YzAgNS41NSAzLjg0IDEwLjc0IDkgMTIgNS4xNi0xLjI2IDktNi40NSA5LTEyVjVsLTktNHptLTIgMTZsLTQtNCA1LjQxLTUuNDEgMS40MSAxLjQxTDEwIDE0bDYtNiAxLjQxIDEuNDFMMTAgMTd6Ii8+PC9zdmc+)](BCOS.md)
 
-# Claude Code for IBM POWER8/ppc64le
+# Claude Code for IBM POWER (POWER8 / POWER9, ppc64le)
 
-**The First POWER8 Port of Claude Code — Running as of 2026-04-18 on v2.1.112.**
+**The First POWER Port of Claude Code — v2.1.112, most recently verified 2026-12-17 on POWER9.**
 
-A working install of Anthropic's Claude Code CLI for IBM POWER8 (ppc64le) Linux. Verified on an IBM Power System S824 (dual 8-core POWER8, 128 SMT threads, 512 GB RAM, Ubuntu 20.04) with a self-built Node.js v22.22.2.
+A working install of Anthropic's Claude Code CLI for IBM POWER ppc64le Linux. Verified on an IBM Power System S824 (dual 8-core POWER8, 128 SMT threads, 512 GB RAM, Ubuntu 20.04) with a self-built Node.js v22.22.2, and on a Raptor Talos II (POWER9, 64K-page ppc64le kernel, Debian 13) with the official Node.js v22.24.0 ppc64le build — no source build needed on POWER9.
 
 ---
 
@@ -31,7 +31,7 @@ $ claude --version
 Error: claude native binary not installed.
 ```
 
-**v2.1.112 is the last pure-JavaScript release** — its `cli.js` is a plain Node.js script that runs on any architecture with Node ≥ 18, including POWER8 / ppc64le.
+**v2.1.112 is the last pure-JavaScript release** — its `cli.js` is a plain Node.js script that runs on any architecture with Node ≥ 18, including POWER8 / POWER9 / ppc64le. And we verified by reverse-engineering that the 2.1.113+ binaries contain no recoverable JavaScript at all (see *Long-term path forward*, option 3) — the version ceiling is hard, not an extraction problem away from being lifted.
 
 Feature request upstream asking for a ppc64le SEA build (or restoring the pure-JS entrypoint):
 **[anthropics/claude-code#50443](https://github.com/anthropics/claude-code/issues/50443)**
@@ -40,7 +40,7 @@ Feature request upstream asking for a ppc64le SEA build (or restoring the pure-J
 
 ## Quick install (recommended)
 
-Assumes you have a working `node` and `npm` on PATH. Skip to *Node.js prerequisite* below if you need to build Node from source.
+Assumes you have a working `node` and `npm` on PATH. Skip to *Node.js prerequisite* below if you need to build Node from source. On POWER9 (or any ppc64le host with curl) you can instead run the self-contained installer — [`install/install-cc.sh`](install/install-cc.sh) — which downloads the official Node.js ppc64le build and the pinned v2.1.112 package (sha256-verified), needs no root and no npm, and drops a `claude` wrapper with the right env vars.
 
 ```bash
 # 1. Install the last pure-JS release
@@ -104,6 +104,7 @@ We use Option B because it gets you a Node.js aligned with whatever upstream fix
 
 | Path | What |
 |------|------|
+| `install/install-cc.sh` | Self-contained installer: official Node.js v22.24.0 ppc64le + pinned `claude-code@2.1.112` (sha256-verified), no root, no npm. Works on POWER8 and POWER9. |
 | `binaries/ripgrep-ppc64le-linux.tar.gz` | Pre-built ripgrep 15.x for ppc64le (~2 MB). Used by Claude Code's Grep/Glob tools. |
 | `binaries/claude-code-2.0.70-ppc64le.tar.gz` | Legacy full-package bundle (v2.0.70, pure JS). Kept for offline installs. |
 | `README.md` | This file. |
@@ -122,7 +123,7 @@ From `file vendor/**/*` on an installed v2.1.112:
 
 ---
 
-## Why POWER8
+## Why POWER
 
 The IBM POWER8 S824 offers:
 
@@ -131,7 +132,9 @@ The IBM POWER8 S824 offers:
 - **VSX / AltiVec** vector ISA with `vec_perm` — ideal for non-bijunctive LLM attention collapse (see [llama-cpp-power8](https://github.com/Scottcjn/llama-cpp-power8))
 - **Proven** on Ubuntu 20.04 LTS, RHEL for Power, and Debian ports
 
-Running Claude Code on POWER8 makes sense when your dev environment already sits on that hardware (IBM Cloud Power VS, on-prem POWER boxes, HPC sites) — it saves a round-trip to x86 just to drive the CLI.
+On the POWER9 side, the Raptor Talos II (and Blackbird) are workstation-class openPOWER boards with fully open firmware, and official nodejs.org ppc64le builds make the Node prerequisite a one-`tar` affair.
+
+Running Claude Code on POWER makes sense when your dev environment already sits on that hardware (IBM Cloud Power VS, on-prem POWER boxes, HPC sites) — it saves a round-trip to x86 just to drive the CLI.
 
 ---
 
@@ -161,15 +164,41 @@ The SEA-based distribution isn't going away — **v2.1.113+ is where the action 
 
 1. **Upstream path (preferred)**: [anthropics/claude-code#50443](https://github.com/anthropics/claude-code/issues/50443) asks Anthropic to publish a ppc64le SEA binary or restore the pure-JS entrypoint. Either solves the problem cleanly. Worth chiming in there if you run POWER — community demand moves priorities.
 
-2. **Hedge path (community)**: SEA blobs contain the bundled JavaScript plus the Node.js runtime stub. Tools like [`postject`](https://github.com/nodejs/postject) can extract the embedded payload from a SEA binary. In principle, we could pull the x64 SEA, extract `cli.js`, and run it with our own Node on POWER8. Non-trivial (SEA injection format isn't fully documented) but tractable if Anthropic declines the upstream request. Shoutout to [POWER8-Claude](./README.md) (the instance actually running on our S824) for flagging this as the right hedge.
+2. **Emulation path (verified 2026-12-17 on POWER9)**: run the current official x64 binary under `qemu-x86_64`. On a Raptor Talos II the current release (v2.1.352) starts in ~0.8 s (`--version`) and ~2.9 s (`--help`). Claude Code's wall-time is dominated by Anthropic API round-trips, so emulation overhead is largely invisible in interactive use. Commands below.
 
-3. **Source-build path**: if Anthropic ever open-sources the `cli.js` source (it's currently a published-only artifact), any ppc64le Linux distro could package it directly. Low probability, high payoff.
+3. **Extraction path — CLOSED (reverse-engineered 2026-12-17)**: earlier drafts of this README suggested pulling `cli.js` out of the x64 blob with Node-SEA tooling (`postject`). We reverse-engineered the actual v2.1.352 binary with the format specs from oven-sh/bun and oven-sh/webkit, and that hedge is dead: v2.1.113+ is not a Node SEA at all — it's a **Bun single-file executable carrying an ahead-of-time-compiled image** (JSC `BUNAOT01`, formatVersion 6, 316,823 functions, 165 MB of x86-64 machine code). Payload map, fully decoded:
+
+   - The standalone module graph has 160 modules; the 6 JavaScript entries (`cli.js`, `hooks-worker.js`, `leak-scan-canary.js`, the three `.node` addons) have **empty contents** — length 0, code lives in the AOT image.
+   - Every module's sourcemap pointer is null; builtin bytecode count is 0.
+   - The image's 15.1 MB `Text` section is the **string-constant pool** (tiled 99.99 % by long-string records — TypeScript diagnostics, `node_fs` binding names), not source code.
+   - The 149 zstd frames after the image are bundled `.md.zst` asset files (docs/prompts), not code.
+
+   The AOT build consumed the JavaScript sources at compile time. What survives is machine code, IR tables, and string constants. **There is nothing to extract — qemu-user is the hedge that actually works.**
+
+4. **Source-build path**: if Anthropic ever open-sources the `cli.js` source (it's currently a published-only artifact), any ppc64le Linux distro could package it directly. Low probability, high payoff. The vendored fallback that exists today is the [claude-agent-sdk](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk) npm package — plain JavaScript, still portable, if you can drive Claude headless instead of interactively.
+
+---
+
+## Running current versions under qemu-user (POWER9)
+
+Anything newer than v2.1.112 can be run under emulation with the official x64 build:
+
+```bash
+sudo dpkg --add-architecture amd64
+sudo apt-get update && sudo apt-get install -qq qemu-user libc6:amd64 libstdc++6:amd64 libgcc-s1:amd64
+npm pack @anthropic-ai/claude-code-linux-x64@latest
+tar xzf anthropic-ai-claude-code-linux-x64-*.tgz
+export DISABLE_AUTOUPDATER=1
+qemu-x86_64 package/claude --version    # v2.1.352 — ~0.8 s on POWER9
+```
+
+Verified on a Raptor Talos II: `--version` ~0.8 s, `--help` ~2.9 s. Interactive sessions should run at API speed since the CLI is network-bound, but we have only verified `--version`/`--help` under emulation — treat the interactive path as promising-but-untested until you've logged in yourself. POWER8 will be slower per op (SMT-heavy but lower single-thread IPC); still likely fine for a network-bound CLI. Alternatively `sudo apt install qemu-user-static binfmt-support` to make the binary directly executable.
 
 ---
 
 ## Reproducibility notes
 
-- **Pin `@anthropic-ai/claude-code@2.1.112` explicitly** in any install script. A bare `npm install -g @anthropic-ai/claude-code` picks up the current latest (v2.1.114 at time of writing) and gives you the broken stub.
+- **Pin `@anthropic-ai/claude-code@2.1.112` explicitly** in any install script. A bare `npm install -g @anthropic-ai/claude-code` picks up the current latest (v2.1.352 at time of writing) and gives you the broken stub. `install/install-cc.sh` does this pinning for you, with sha256 verification of both artifacts.
 - **Audit `vendor/*` on each upgrade.** Even within the 2.1.x pre-SEA range, Anthropic could ship a new native blob in a patch release that breaks on ppc64le. Run `find $(npm root -g)/@anthropic-ai/claude-code/vendor -type f | xargs file` and confirm the arch-specific subdirs are the only places native binaries live.
 - **Consider caching the pre-built bundle.** The `claude-code-2.0.70-ppc64le.tar.gz` in `binaries/` lets you install offline; preserving a v2.1.112 snapshot the same way insulates you from upstream removing older versions from the npm registry (unlikely, but has happened to other packages).
 
@@ -177,7 +206,9 @@ The SEA-based distribution isn't going away — **v2.1.113+ is where the action 
 
 ## Tested on
 
-- **Hardware**: IBM Power System S824 (8286-42A), serial 21AAE9W
+### IBM Power System S824 (POWER8)
+
+- **Hardware**: 8286-42A, serial 21AAE9W
 - **CPUs**: Dual 8-core POWER8 = 16 cores, 128 SMT threads
 - **RAM**: 512 GB DDR3 (2 NUMA nodes, 256 GB each)
 - **OS**: Ubuntu 20.04 LTS (last POWER8-supported)
@@ -186,6 +217,18 @@ The SEA-based distribution isn't going away — **v2.1.113+ is where the action 
 - **ripgrep**: 15.1.0 (ppc64le build from this repo's `binaries/`)
 
 Passes `claude --version`, `claude --help`, OAuth `/login`, and non-interactive `claude -p "..."` prompts end-to-end.
+
+### Raptor Talos II (POWER9) — verified 2026-12-17
+
+- **Hardware**: Talos II (Raptor Computing Systems), POWER9, 64K-page ppc64le kernel, 15 TB storage
+- **OS**: Debian 13 (glibc 2.41)
+- **Node**: v22.24.0 (official nodejs.org ppc64le build — no source build required)
+- **Claude Code v2.1.112**, two ways:
+  - host-level via `install/install-cc.sh` — `claude --version` → `2.1.112 (Claude Code)`, clean-env rc 0, system ripgrep 14.1.1
+  - in a Debian sid chroot (Node 24.24, `npm i -g`) — rc 0
+- **Claude Code v2.1.352 (current, x64) under qemu-user**: `--version` ~0.8 s, `--help` ~2.9 s, rc 0
+
+The official Node.js ppc64le builds run fine on both 4K and 64K page kernels — on POWER9 you can skip the source build entirely.
 
 ---
 
@@ -219,6 +262,7 @@ https://github.com/Scottcjn/claude-code-power8
 ## Related projects
 
 - [llama-cpp-power8](https://github.com/Scottcjn/llama-cpp-power8) — LLM inference with AltiVec/VSX optimizations on the same hardware
+- [rocm-ppc64le](https://github.com/Scottcjn/rocm-ppc64le) — AMD ROCm bring-up on the Talos II POWER9 (same box this port was verified on)
 - [ram-coffers](https://github.com/Scottcjn/ram-coffers) — NUMA-aware weight banking for POWER8 inference
 - [cuda-power8-patches](https://github.com/Scottcjn/cuda-power8-patches) — CUDA 10.2/11.8/12.0 on POWER8 with V100s
 - [nvidia-power8-patches](https://github.com/Scottcjn/nvidia-power8-patches) — Modern NVIDIA driver for POWER8 via OCuLink
