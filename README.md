@@ -164,7 +164,7 @@ The SEA-based distribution isn't going away — **v2.1.113+ is where the action 
 
 1. **Upstream path (preferred)**: [anthropics/claude-code#50443](https://github.com/anthropics/claude-code/issues/50443) asks Anthropic to publish a ppc64le SEA binary or restore the pure-JS entrypoint. Either solves the problem cleanly. Worth chiming in there if you run POWER — community demand moves priorities.
 
-2. **Emulation path (verified 2026-12-17 on POWER9)**: run the current official x64 binary under `qemu-x86_64`. On a Raptor Talos II the current release (v2.1.352) starts in ~0.8 s (`--version`) and ~2.9 s (`--help`). Claude Code's wall-time is dominated by Anthropic API round-trips, so emulation overhead is largely invisible in interactive use. Commands below.
+2. **Emulation path — measured, and it fails (2026-12-17 on POWER9)**: under `qemu-x86_64` the current x64 binary answers `--version` (~0.8 s) and `--help` (~2.9 s) — but any real CLI path **segfaults**. `claude -p "…"` and `claude doctor` both die with SIGSEGV (rc 139, qemu 11.1.4, with and without `-cpu max`) right after printing the Bun banner. The shallow flags are answered before the JS runtime boots; the crash is in full runtime startup — plausibly JSC's signal-based GC write barriers or the AOT engine tripping over qemu-user's guest-signal handling. Do not plan on emulation for real use; reproduction commands below.
 
 3. **Extraction path — CLOSED (reverse-engineered 2026-12-17)**: earlier drafts of this README suggested pulling `cli.js` out of the x64 blob with Node-SEA tooling (`postject`). We reverse-engineered the actual v2.1.352 binary with the format specs from oven-sh/bun and oven-sh/webkit, and that hedge is dead: v2.1.113+ is not a Node SEA at all — it's a **Bun single-file executable carrying an ahead-of-time-compiled image** (JSC `BUNAOT01`, formatVersion 6, 316,823 functions, 165 MB of x86-64 machine code). Payload map, fully decoded:
 
@@ -179,20 +179,30 @@ The SEA-based distribution isn't going away — **v2.1.113+ is where the action 
 
 ---
 
-## Running current versions under qemu-user (POWER9)
+## qemu-user on current versions: measured, and it fails
 
-Anything newer than v2.1.112 can be run under emulation with the official x64 build:
+We tested the official x64 build of v2.1.352 under `qemu-x86_64` on a Raptor Talos II (POWER9, qemu 11.1.4, `libc6:amd64` + `libstdc++6:amd64` + `libgcc-s1:amd64` for the x64 loader):
+
+| Command | Result |
+|---|---|
+| `qemu-x86_64 claude --version` | ✅ `2.1.352 (Claude Code)` in ~0.8 s |
+| `qemu-x86_64 claude --help` | ✅ full usage text in ~2.9 s |
+| `qemu-x86_64 claude -p "…"` | ❌ SIGSEGV (rc 139) ~5 s in, right after the Bun banner |
+| `qemu-x86_64 claude doctor` | ❌ SIGSEGV (rc 139) |
+| `qemu-x86_64 -cpu max claude -p "…"` | ❌ same crash |
+
+Reproduce:
 
 ```bash
 sudo dpkg --add-architecture amd64
 sudo apt-get update && sudo apt-get install -qq qemu-user libc6:amd64 libstdc++6:amd64 libgcc-s1:amd64
-npm pack @anthropic-ai/claude-code-linux-x64@latest
-tar xzf anthropic-ai-claude-code-linux-x64-*.tgz
-export DISABLE_AUTOUPDATER=1
-qemu-x86_64 package/claude --version    # v2.1.352 — ~0.8 s on POWER9
+npm pack @anthropic-ai/claude-code-linux-x64@2.1.352
+tar xzf anthropic-ai-claude-code-linux-x64-2.1.352.tgz
+qemu-x86_64 package/claude --version   # works — shallow fast path
+qemu-x86_64 package/claude -p "hi"     # Bun v1.5.0 banner, then SIGSEGV
 ```
 
-Verified on a Raptor Talos II: `--version` ~0.8 s, `--help` ~2.9 s. Interactive sessions should run at API speed since the CLI is network-bound, but we have only verified `--version`/`--help` under emulation — treat the interactive path as promising-but-untested until you've logged in yourself. POWER8 will be slower per op (SMT-heavy but lower single-thread IPC); still likely fine for a network-bound CLI. Alternatively `sudo apt install qemu-user-static binfmt-support` to make the binary directly executable.
+Why the split: `--version`/`--help` are answered before the JavaScript runtime boots. Full startup initializes the AOT-compiled image — and that's what crashes under emulation (the crash dump points at a null-ish write in emulated code; JSC's signal-based GC write barriers are a prime suspect, since qemu-user's guest-signal semantics differ from real hardware). If a future qemu release fixes this, the route may reopen; until then **v2.1.112 on native Node is the only working route on POWER**, plus the upstream ask for an official ppc64le build.
 
 ---
 
@@ -226,7 +236,7 @@ Passes `claude --version`, `claude --help`, OAuth `/login`, and non-interactive 
 - **Claude Code v2.1.112**, two ways:
   - host-level via `install/install-cc.sh` — `claude --version` → `2.1.112 (Claude Code)`, clean-env rc 0, system ripgrep 14.1.1
   - in a Debian sid chroot (Node 24.24, `npm i -g`) — rc 0
-- **Claude Code v2.1.352 (current, x64) under qemu-user**: `--version` ~0.8 s, `--help` ~2.9 s, rc 0
+- **Claude Code v2.1.352 (current, x64) under qemu-user**: `--version` ~0.8 s, `--help` ~2.9 s, rc 0 — but `-p` and `doctor` crash (see *qemu-user* section)
 
 The official Node.js ppc64le builds run fine on both 4K and 64K page kernels — on POWER9 you can skip the source build entirely.
 
