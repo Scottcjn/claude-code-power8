@@ -34,7 +34,7 @@ Error: claude native binary not installed.
 **v2.1.112 is the last pure-JavaScript release** — its `cli.js` is a plain Node.js script that runs on any architecture with Node ≥ 18, including POWER8 / POWER9 / ppc64le. And we verified by reverse-engineering that the 2.1.113+ binaries contain no recoverable JavaScript at all (see *Long-term path forward*, option 3) — the version ceiling is hard, not an extraction problem away from being lifted.
 
 Feature request upstream asking for a ppc64le SEA build (or restoring the pure-JS entrypoint):
-**[anthropics/claude-code#50443](https://github.com/anthropics/claude-code/issues/50443)**
+**[anthropics/claude-code#50443](https://github.com/anthropics/claude-code/issues/50443)** — note: that issue was auto-closed as *not planned* ("inactive for too long") and locked by the bot. Raising it again requires a fresh issue referencing it; the reverse-engineering evidence in this README (no extractable JS, no working emulation) is exactly the material a new issue would need.
 
 ---
 
@@ -162,7 +162,7 @@ The s390x and riscv64 rows are by inference — any architecture where Node.js r
 
 The SEA-based distribution isn't going away — **v2.1.113+ is where the action is** for upstream bug fixes and feature work. Options for keeping up:
 
-1. **Upstream path (preferred)**: [anthropics/claude-code#50443](https://github.com/anthropics/claude-code/issues/50443) asks Anthropic to publish a ppc64le SEA binary or restore the pure-JS entrypoint. Either solves the problem cleanly. Worth chiming in there if you run POWER — community demand moves priorities.
+1. **Upstream path (preferred, needs a fresh issue)**: [anthropics/claude-code#50443](https://github.com/anthropics/claude-code/issues/50443) asked Anthropic to publish a ppc64le SEA binary or restore the pure-JS entrypoint — it was auto-closed as *not planned* by the inactivity bot and is now locked, so the ask needs to be re-raised in a new issue that references it. Community demand moves priorities; chime in if you run POWER.
 
 2. **Emulation path — measured, and it fails (2026-12-17 on POWER9)**: under `qemu-x86_64` the current x64 binary answers `--version` (~0.8 s) and `--help` (~2.9 s) — but any real CLI path **segfaults**. `claude -p "…"` and `claude doctor` both die with SIGSEGV (rc 139, qemu 11.1.4, with and without `-cpu max`) right after printing the Bun banner. The shallow flags are answered before the JS runtime boots; the crash is in full runtime startup — plausibly JSC's signal-based GC write barriers or the AOT engine tripping over qemu-user's guest-signal handling. Do not plan on emulation for real use; reproduction commands below.
 
